@@ -129,7 +129,7 @@ function renderDashboard() {
   const upcoming = upcomingJobs(rows);
   const recentClients = clients().slice(-4).reverse();
   const conflicts = findConflicts(rows);
-  return `${pageHeading("Monday, August 24, 2026", "Good morning, Tariq", "Here’s the pulse of ${esc(state.business)} for today.", addButtons())}
+  return `${pageHeading("Monday, August 24, 2026", "Greetings!", `Here’s the pulse of ${esc(state.business)} for today.`, addButtons())}
     <div class="stat-grid">
       <div class="stat-card"><div class="stat-top"><span>Today’s jobs</span><span class="stat-icon">◷</span></div><div class="stat-value">${todayJobs.length}</div><div class="stat-note">${todayJobs.filter((j) => j.status === "completed").length} completed today</div></div>
       <div class="stat-card"><div class="stat-top"><span>Upcoming</span><span class="stat-icon">▦</span></div><div class="stat-value">${upcoming.length}</div><div class="stat-note">Scheduled from ${fmtDate(today)}</div></div>
@@ -181,9 +181,8 @@ function renderCalendar() {
 
 function renderBusiness() {
   const rows = businessRows();
-  const names = [...new Set(sourceRows.map((row) => row.business_name).filter(Boolean))];
   return `${pageHeading("Private workspace", "Business", "Your team, plan, and business-level settings.", "")}
-    <div class="detail-grid"><div class="card"><div class="card-header"><div><h2 class="card-title">Business workspace</h2><p class="card-subtitle">Each business is treated as a locked room.</p></div><span class="status status-completed">Protected</span></div><div class="form-grid"><div class="field"><label>Business name</label><input value="${esc(state.business)}" disabled /></div><div class="field"><label>Trade</label><input value="${esc(rows[0]?.trade || "Contractor")}" disabled /></div><div class="field"><label>Workspace ID</label><input value="ff-${slug(state.business).slice(0, 16)}" disabled /></div><div class="field"><label>Access</label><input value="Owner · Private" disabled /></div></div></div><div class="card"><div class="card-header"><div><h2 class="card-title">Workspace switcher</h2><p class="card-subtitle">Search the businesses already in the database.</p></div></div><div class="field" style="margin-bottom:10px"><label for="businessSearch">Search businesses</label><input id="businessSearch" type="search" placeholder="Search by business name" autocomplete="off" aria-controls="businessSelect" /></div><select class="select" id="businessSelect" style="width:100%">${names.map((name) => `<option value="${esc(name)}" ${name === state.business ? "selected" : ""}>${esc(name)}</option>`).join("")}</select><p id="businessSearchMeta" class="muted" style="font-size:11px;line-height:1.5;margin-bottom:0">${names.length} businesses available. Search filters this list.</p><p class="muted" style="font-size:11px;line-height:1.5;margin-bottom:0">In production, this selector must be backed by server-side membership checks. Client-side IDs never grant access.</p></div><div class="card"><div class="card-header"><div><h2 class="card-title">Billing</h2><p class="card-subtitle">Imported plan information</p></div></div><div class="contact-grid"><div class="contact-item"><small>Plan</small><strong>${esc(rows[0]?.plan_name || "Starter")}</strong></div><div class="contact-item"><small>Work orders</small><strong>${rows.length}</strong></div></div></div></div>`;
+    <div class="detail-grid"><div class="card"><div class="card-header"><div><h2 class="card-title">Business workspace</h2><p class="card-subtitle">Each business is treated as a locked room.</p></div><span class="status status-completed">Protected</span></div><div class="form-grid"><div class="field"><label>Business name</label><input value="${esc(state.business)}" disabled /></div><div class="field"><label>Trade</label><input value="${esc(rows[0]?.trade || "Contractor")}" disabled /></div><div class="field"><label>Workspace ID</label><input value="ff-${slug(state.business).slice(0, 16)}" disabled /></div><div class="field"><label>Access</label><input value="Owner · Private" disabled /></div></div></div><div class="card"><div class="card-header"><div><h2 class="card-title">Billing</h2><p class="card-subtitle">Imported plan information</p></div></div><div class="contact-grid"><div class="contact-item"><small>Plan</small><strong>${esc(rows[0]?.plan_name || "Starter")}</strong></div><div class="contact-item"><small>Work orders</small><strong>${rows.length}</strong></div></div></div></div>`;
 }
 
 function findConflicts(items) {
@@ -199,13 +198,6 @@ function findConflicts(items) {
 
 function render() {
   document.querySelector("#businessName").textContent = state.business;
-  const globalBusinessSelect = document.querySelector("#globalBusinessSelect");
-  if (globalBusinessSelect) {
-    const names = [...new Set(sourceRows.map((row) => row.business_name).filter(Boolean))].sort();
-    globalBusinessSelect.innerHTML = names.map((name) => `<option value="${esc(name)}" ${name === state.business ? "selected" : ""}>${esc(name)}</option>`).join("");
-    globalBusinessSelect.value = state.business;
-    globalBusinessSelect.onchange = (event) => { state.business = event.target.value; state.view = "dashboard"; state.clientId = null; state.query = ""; render(); showToast(`Switched to ${state.business}.`); };
-  }
   document.querySelector("#pageTitle").textContent = state.view === "clients" && state.clientId ? "Client profile" : state.view[0].toUpperCase() + state.view.slice(1);
   document.querySelector("#pageEyebrow").textContent = state.view === "dashboard" ? "Overview" : state.view === "business" ? "Workspace" : "FieldFlow";
   const activeClient = state.clientId ? clients().find((client) => client.id === state.clientId) : null;
@@ -329,8 +321,6 @@ function bindEvents() {
   const jobSearch = document.querySelector("#jobSearch"); if (jobSearch) jobSearch.addEventListener("input", (event) => preserveSearch(event, "#jobSearch"));
   const jobFilter = document.querySelector("#jobFilter"); if (jobFilter) jobFilter.addEventListener("change", (event) => { state.jobFilter = event.target.value; render(); });
   const jobScope = document.querySelector("#jobScope"); if (jobScope) jobScope.addEventListener("change", (event) => { state.jobScope = event.target.value; render(); });
-  const businessSelect = document.querySelector("#businessSelect"); if (businessSelect) businessSelect.addEventListener("change", (event) => { state.business = event.target.value; state.view = "dashboard"; render(); showToast(`Switched to ${state.business}.`); });
-  const businessSearch = document.querySelector("#businessSearch"); if (businessSearch && businessSelect) businessSearch.addEventListener("input", (event) => { const query = event.target.value.trim().toLowerCase(); const names = [...new Set(sourceRows.map((row) => row.business_name).filter(Boolean))]; const matches = names.filter((name) => name.toLowerCase().includes(query)); businessSelect.innerHTML = matches.length ? matches.map((name) => `<option value="${esc(name)}" ${name === state.business ? "selected" : ""}>${esc(name)}</option>`).join("") : '<option value="" disabled selected>No businesses found</option>'; const meta = document.querySelector("#businessSearchMeta"); if (meta) meta.textContent = `${matches.length} ${matches.length === 1 ? "business" : "businesses"} match${matches.length === 1 ? "" : "es"}. Select one to switch.`; });
   document.querySelectorAll("[data-action='calendar-prev']").forEach((element) => element.addEventListener("click", () => { if (state.calendarMode === "day") state.dayOffset -= 1; else state.weekOffset -= 1; render(); }));
   document.querySelectorAll("[data-action='calendar-next']").forEach((element) => element.addEventListener("click", () => { if (state.calendarMode === "day") state.dayOffset += 1; else state.weekOffset += 1; render(); }));
   document.querySelectorAll("[data-action='calendar-today']").forEach((element) => element.addEventListener("click", () => { state.calendarMode = "week"; state.dayOffset = 0; state.weekOffset = 0; render(); }));
@@ -342,4 +332,44 @@ function bindEvents() {
   document.querySelector(".mobile-menu")?.addEventListener("click", () => document.querySelector(".sidebar")?.classList.toggle("open"));
 }
 
-render();
+const AUTH_SESSION_KEY = "fieldflow.auth.v1";
+function businessCode(name) { return String(name || "").toLowerCase().replace(/[^a-z]/g, "").slice(0, 4); }
+function businessPassword(code) { return `${code}2026`; }
+function findBusinessByCode(code) { return [...new Set(sourceRows.map((row) => row.business_name).filter(Boolean))].find((name) => businessCode(name) === code); }
+function completeLogin(businessName) {
+  state.business = businessName;
+  try { sessionStorage.setItem(AUTH_SESSION_KEY, JSON.stringify({ business: businessName })); } catch {}
+  document.querySelector("#loginScreen").hidden = true;
+  document.querySelector("#appShell").hidden = false;
+  render();
+}
+function logout() {
+  try { sessionStorage.removeItem(AUTH_SESSION_KEY); } catch {}
+  document.querySelector("#appShell").hidden = true;
+  document.querySelector("#loginScreen").hidden = false;
+  document.querySelector("#loginForm")?.reset();
+  document.querySelector("#loginUsername")?.focus();
+}
+function initAuth() {
+  document.querySelector("#loginForm").addEventListener("submit", (event) => {
+    event.preventDefault();
+    const code = document.querySelector("#loginUsername").value.trim().toLowerCase();
+    const password = document.querySelector("#loginPassword").value;
+    const business = findBusinessByCode(code);
+    const errorBox = document.querySelector("#loginError");
+    if (!business || password !== businessPassword(code)) {
+      errorBox.textContent = "Invalid username or password.";
+      errorBox.hidden = false;
+      return;
+    }
+    errorBox.hidden = true;
+    completeLogin(business);
+  });
+  document.querySelector("#logoutButton").addEventListener("click", logout);
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(AUTH_SESSION_KEY) || "null");
+    if (saved?.business && sourceRows.some((row) => row.business_name === saved.business)) { completeLogin(saved.business); return; }
+  } catch {}
+  document.querySelector("#loginUsername")?.focus();
+}
+initAuth();
